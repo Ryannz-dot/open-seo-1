@@ -13,6 +13,7 @@ import { TablePagination } from "@/client/components/table/TablePagination";
 import { SearchConsoleConnectionCard } from "@/client/features/gsc/SearchConsoleConnectionCard";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
 import {
+  CannibalizationTable,
   DimensionTable,
   exportDimensionRows,
   exportStriking,
@@ -25,6 +26,7 @@ import {
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   exportSearchPerformanceTable,
+  getSearchPerformanceCannibalization,
   getSearchPerformanceReport,
   getSearchPerformanceTable,
 } from "@/serverFunctions/searchPerformance";
@@ -33,8 +35,10 @@ import {
   SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE,
   SEARCH_PERFORMANCE_PAGE_SIZES,
   SEARCH_PERFORMANCE_RANGES,
+  SEARCH_PERFORMANCE_SEARCH_TYPES,
   type SearchPerformanceDateRange,
   type SearchPerformanceDevice,
+  type SearchPerformanceSearchType,
   type SearchPerformanceTableDimension,
 } from "@/types/schemas/search-performance";
 
@@ -58,6 +62,25 @@ const DEVICE_OPTIONS = GSC_DEVICES.map((value) => ({
   label: DEVICE_LABELS[value],
 }));
 
+const SEARCH_TYPE_LABELS: Record<SearchPerformanceSearchType, string> = {
+  web: "Web",
+  image: "Image",
+  video: "Video",
+  news: "News",
+  googleNews: "Google News",
+  discover: "Discover",
+};
+const SEARCH_TYPE_OPTIONS = SEARCH_PERFORMANCE_SEARCH_TYPES.map((value) => ({
+  value,
+  label: SEARCH_TYPE_LABELS[value],
+}));
+
+const WEB_ONLY_SEARCH_TYPES = new Set<SearchPerformanceSearchType>([
+  "discover",
+  "googleNews",
+  "news",
+]);
+
 // Sentinel for "no filter" in the selects; never sent to the server.
 const ALL = "ALL";
 
@@ -69,12 +92,21 @@ function isDevice(value: string): value is SearchPerformanceDevice {
   return GSC_DEVICES.some((option) => option === value);
 }
 
+function isSearchType(value: string): value is SearchPerformanceSearchType {
+  return SEARCH_PERFORMANCE_SEARCH_TYPES.some((option) => option === value);
+}
+
+function supportsWebOnlyTabs(searchType: SearchPerformanceSearchType): boolean {
+  return !WEB_ONLY_SEARCH_TYPES.has(searchType);
+}
+
 function tabDimension(tab: Tab): SearchPerformanceTableDimension {
   return tab === "pages" ? "page" : "query";
 }
 
 type FilterInput = {
   dateRange: SearchPerformanceDateRange;
+  searchType: SearchPerformanceSearchType;
   device?: SearchPerformanceDevice;
   country?: string;
 };
@@ -82,11 +114,13 @@ type FilterInput = {
 // The server filter payload: drop device/country when set to the "ALL" sentinel.
 function buildFilterInput(
   range: SearchPerformanceDateRange,
+  searchType: SearchPerformanceSearchType,
   device: SearchPerformanceDevice | typeof ALL,
   country: string,
 ): FilterInput {
   return {
     dateRange: range,
+    searchType,
     ...(device === ALL ? {} : { device }),
     ...(country === ALL ? {} : { country }),
   };
@@ -121,6 +155,8 @@ export function SearchPerformancePage({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const [range, setRange] =
     useState<SearchPerformanceDateRange>("last_28_days");
+  const [searchType, setSearchType] =
+    useState<SearchPerformanceSearchType>("web");
   const [device, setDevice] = useState<SearchPerformanceDevice | typeof ALL>(
     ALL,
   );
@@ -131,20 +167,52 @@ export function SearchPerformancePage({ projectId }: { projectId: string }) {
     SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE,
   );
 
+  const webOnlyTabs = supportsWebOnlyTabs(searchType);
+
+  useEffect(() => {
+    if (!webOnlyTabs && (tab === "striking" || tab === "queries")) {
+      setTab("pages");
+    }
+  }, [webOnlyTabs, tab]);
+
   // Any change to the query set (tab, filters, page size) restarts at page 1.
   useEffect(() => {
     setPage(1);
-  }, [tab, range, device, country, pageSize]);
+  }, [tab, range, searchType, device, country, pageSize]);
 
-  const filterInput = buildFilterInput(range, device, country);
+  const filterInput = buildFilterInput(range, searchType, device, country);
 
   const reportQuery = useQuery({
-    queryKey: ["searchPerformance", projectId, range, device, country],
+    queryKey: [
+      "searchPerformance",
+      projectId,
+      range,
+      searchType,
+      device,
+      country,
+    ],
     queryFn: () =>
       getSearchPerformanceReport({ data: { projectId, ...filterInput } }),
     placeholderData: keepPreviousData,
   });
   const report = reportQuery.data;
+
+  const cannibalizationQuery = useQuery({
+    queryKey: [
+      "searchPerformanceCannibalization",
+      projectId,
+      range,
+      searchType,
+      device,
+      country,
+    ],
+    queryFn: () =>
+      getSearchPerformanceCannibalization({
+        data: { projectId, ...filterInput },
+      }),
+    enabled: report?.connected === true && tab === "cannibalization",
+    placeholderData: keepPreviousData,
+  });
 
   const isTableTab = tab === "queries" || tab === "pages";
   const dimension = tabDimension(tab);
@@ -156,21 +224,34 @@ export function SearchPerformancePage({ projectId }: { projectId: string }) {
   const tableData = tableQuery.data;
   const tableRows = tableData?.connected ? tableData.rows : [];
   const hasNextPage = tableData?.connected ? tableData.hasNextPage : false;
+  const cannibalizationRows =
+    cannibalizationQuery.data?.connected === true
+      ? cannibalizationQuery.data.rows
+      : [];
 
   // Warm the Queries tab (first page) as soon as the report connects so the tab
   // opens instantly instead of showing a spinner. Free first-party GSC data.
   useEffect(() => {
-    if (report?.connected !== true) return;
+    if (report?.connected !== true || !webOnlyTabs) return;
     void queryClient.prefetchQuery(
       tableQueryOptions(
         projectId,
         "query",
         1,
         SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE,
-        buildFilterInput(range, device, country),
+        buildFilterInput(range, searchType, device, country),
       ),
     );
-  }, [report?.connected, projectId, range, device, country, queryClient]);
+  }, [
+    report?.connected,
+    projectId,
+    range,
+    searchType,
+    device,
+    country,
+    queryClient,
+    webOnlyTabs,
+  ]);
 
   const handleExport = async (target: ExportTarget) => {
     if (!report?.connected) return;
@@ -224,30 +305,57 @@ export function SearchPerformancePage({ projectId }: { projectId: string }) {
           </div>
         ) : (
           <>
-            <TotalsCards report={report} />
+            <TotalsCards report={report} showPosition={webOnlyTabs} />
             <div className="overflow-hidden rounded-xl border border-base-300 bg-base-100">
               <div className="flex flex-col gap-3 border-b border-base-300 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
                 <div role="tablist" className="tabs tabs-border w-fit">
-                  <TabButton
-                    active={tab === "striking"}
-                    onClick={() => setTab("striking")}
-                    label={`Striking distance (${report.strikingDistance.length})`}
-                  />
-                  <TabButton
-                    active={tab === "queries"}
-                    onClick={() => setTab("queries")}
-                    label="Queries"
-                  />
+                  {webOnlyTabs ? (
+                    <TabButton
+                      active={tab === "striking"}
+                      onClick={() => setTab("striking")}
+                      label={`Striking distance (${report.strikingDistance.length})`}
+                    />
+                  ) : null}
+                  {webOnlyTabs ? (
+                    <TabButton
+                      active={tab === "queries"}
+                      onClick={() => setTab("queries")}
+                      label="Queries"
+                    />
+                  ) : null}
                   <TabButton
                     active={tab === "pages"}
                     onClick={() => setTab("pages")}
                     label="Pages"
                   />
+                  {webOnlyTabs ? (
+                    <TabButton
+                      active={tab === "cannibalization"}
+                      onClick={() => setTab("cannibalization")}
+                      label={`Cannibalization (${cannibalizationRows.length || "…"})`}
+                    />
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {reportQuery.isFetching && !reportQuery.isPending ? (
                     <Loader2 className="size-4 animate-spin text-base-content/40" />
                   ) : null}
+                  <select
+                    className="select select-bordered select-sm w-36"
+                    value={searchType}
+                    onChange={(event) => {
+                      if (isSearchType(event.target.value)) {
+                        setSearchType(event.target.value);
+                      }
+                    }}
+                    aria-label="Search type filter"
+                  >
+                    {SEARCH_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     className="select select-bordered select-sm w-36"
                     value={device}
@@ -317,6 +425,22 @@ export function SearchPerformancePage({ projectId }: { projectId: string }) {
                   projectId={projectId}
                   rows={report.strikingDistance}
                 />
+              ) : tab === "cannibalization" ? (
+                cannibalizationQuery.isPending ? (
+                  <div className="flex items-center gap-2 p-8 text-sm text-base-content/60">
+                    <Loader2 className="size-4 animate-spin" /> Loading…
+                  </div>
+                ) : cannibalizationQuery.isError ? (
+                  <div className="p-4">
+                    <div className="alert alert-error">
+                      <span className="text-sm">
+                        {getStandardErrorMessage(cannibalizationQuery.error)}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <CannibalizationTable rows={cannibalizationRows} />
+                )
               ) : tableQuery.isPending ? (
                 <div className="flex items-center gap-2 p-8 text-sm text-base-content/60">
                   <Loader2 className="size-4 animate-spin" /> Loading…

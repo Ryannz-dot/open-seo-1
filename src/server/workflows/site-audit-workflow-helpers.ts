@@ -169,6 +169,7 @@ export async function crawlPage(
       h6Count: headingCount(6),
       headingOrder: analysis.headingOrder,
       wordCount: analysis.wordCount,
+      scriptCount: analysis.scriptCount,
       contentHash: analysis.bodyText
         ? await sha256Hex(analysis.bodyText)
         : null,
@@ -272,6 +273,7 @@ function emptyPageResult(input: {
     h6Count: 0,
     headingOrder: [],
     wordCount: 0,
+    scriptCount: 0,
     contentHash: null,
     isHtml: false,
     htmlBytes: input.htmlBytes ?? 0,

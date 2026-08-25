@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+/** Search types supported by GSC Search Analytics (mirrors GSC_SEARCH_TYPES). */
+export const SEARCH_PERFORMANCE_SEARCH_TYPES = [
+  "web",
+  "image",
+  "video",
+  "news",
+  "googleNews",
+  "discover",
+] as const;
+
 /** Date ranges offered by the Search Performance page. A deliberate subset of
  *  the GSC agent ranges (GSC_DATE_RANGES in searchAnalytics.ts); assignability
  *  to GscDateRange is compiler-checked at the resolveDateRange call site. */
@@ -15,12 +25,15 @@ export const GSC_DEVICES = ["DESKTOP", "MOBILE", "TABLET"] as const;
 export type SearchPerformanceDateRange =
   (typeof SEARCH_PERFORMANCE_RANGES)[number];
 export type SearchPerformanceDevice = (typeof GSC_DEVICES)[number];
+export type SearchPerformanceSearchType =
+  (typeof SEARCH_PERFORMANCE_SEARCH_TYPES)[number];
 
 // Shared report/table filters. Spread into each request schema so the overview
 // and the paginated table calls always accept the exact same filter surface.
 const searchPerformanceFilterShape = {
   projectId: z.string().min(1),
   dateRange: z.enum(SEARCH_PERFORMANCE_RANGES).default("last_28_days"),
+  searchType: z.enum(SEARCH_PERFORMANCE_SEARCH_TYPES).default("web"),
   device: z.enum(GSC_DEVICES).optional(),
   // ISO-3166-1 alpha-3, the code GSC returns in `country` dimension keys.
   country: z

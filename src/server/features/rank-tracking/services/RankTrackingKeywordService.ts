@@ -8,10 +8,26 @@ import {
   MAX_KEYWORDS_PER_CONFIG,
 } from "@/shared/rank-tracking";
 
+export type RankTrackingKeywordInput =
+  | string
+  | { keyword: string; targetUrl?: string | null };
+
+function normalizeKeywordInput(raw: RankTrackingKeywordInput): {
+  keyword: string;
+  targetUrl: string | null;
+} {
+  if (typeof raw === "string") {
+    return { keyword: raw.trim().toLowerCase(), targetUrl: null };
+  }
+  const keyword = raw.keyword.trim().toLowerCase();
+  const targetUrl = raw.targetUrl?.trim() || null;
+  return { keyword, targetUrl };
+}
+
 async function addKeywords(
   configId: string,
   projectId: string,
-  keywords: string[],
+  keywords: RankTrackingKeywordInput[],
   approval:
     | { kind: "direct_user_action" }
     | {
@@ -32,18 +48,28 @@ async function addKeywords(
   const existingKeywords = new Set(existing.map((kw) => kw.keyword));
   const available = MAX_KEYWORDS_PER_CONFIG - existing.length;
   const seen = new Set<string>();
-  const rows: Array<{ id: string; configId: string; keyword: string }> = [];
+  const rows: Array<{
+    id: string;
+    configId: string;
+    keyword: string;
+    targetUrl: string | null;
+  }> = [];
 
   for (const raw of keywords) {
     if (rows.length >= available) break;
-    const normalized = raw.trim().toLowerCase();
+    const { keyword: normalized, targetUrl } = normalizeKeywordInput(raw);
     if (
       normalized &&
       !seen.has(normalized) &&
       !existingKeywords.has(normalized)
     ) {
       seen.add(normalized);
-      rows.push({ id: crypto.randomUUID(), configId, keyword: normalized });
+      rows.push({
+        id: crypto.randomUUID(),
+        configId,
+        keyword: normalized,
+        targetUrl,
+      });
     }
   }
 

@@ -9,6 +9,7 @@ import { db } from "@/db";
 import {
   audits,
   auditIssues,
+  auditLinks,
   auditLighthouseResults,
   auditPages,
 } from "@/db/schema";
@@ -16,6 +17,8 @@ import { executeInBatches } from "@/db/runBatch";
 import { AUDIT_ISSUE_TYPES } from "@/shared/audit-issues";
 import { deterministicAuditRowId } from "@/server/lib/audit/ids";
 import type { DetectedIssue } from "@/server/lib/audit/issues/page-reporters";
+import { isSameOrigin } from "@/server/lib/audit/url-utils";
+import type { ScratchpadLinkRow } from "@/server/features/audit/AuditScratchpad";
 import type {
   AuditConfig,
   CrawledPageResult,
@@ -176,6 +179,7 @@ async function insertCrawledBatch(
       h6Count: page.h6Count,
       headingOrderJson: JSON.stringify(page.headingOrder),
       wordCount: page.wordCount,
+      scriptCount: page.scriptCount,
       contentHash: page.contentHash,
       imagesTotal: page.imagesTotal,
       imagesMissingAlt: page.imagesMissingAlt,
@@ -197,6 +201,41 @@ async function insertCrawledBatch(
   });
 
   await insertIssues(auditId, issues);
+}
+
+async function insertAuditLinks(
+  auditId: string,
+  origin: string,
+  links: ScratchpadLinkRow[],
+) {
+  if (links.length === 0) return;
+
+  const rows = await Promise.all(
+    links.map(async (link) => ({
+      id: await deterministicAuditRowId(
+        auditId,
+        link.sourcePageId,
+        link.targetUrl,
+      ),
+      auditId,
+      sourcePageId: link.sourcePageId,
+      sourceUrl: link.sourceUrl,
+      targetUrl: link.targetUrl,
+      anchor: link.anchor,
+      isInternal: isSameOrigin(link.targetUrl, origin),
+      isNofollow: link.isNofollow,
+    })),
+  );
+
+  await executeInBatches(rows, (tx, row) =>
+    tx.insert(auditLinks).values(row).onConflictDoNothing(),
+  );
+}
+
+async function getLinksForAudit(auditId: string) {
+  return db.query.auditLinks.findMany({
+    where: eq(auditLinks.auditId, auditId),
+  });
 }
 
 async function insertIssues(auditId: string, issues: DetectedIssue[]) {
@@ -298,6 +337,7 @@ async function getPagesForAudit(auditId: string) {
       title: auditPages.title,
       metaDescription: auditPages.metaDescription,
       wordCount: auditPages.wordCount,
+      scriptCount: auditPages.scriptCount,
       isIndexable: auditPages.isIndexable,
       crawlDepth: auditPages.crawlDepth,
       inSitemap: auditPages.inSitemap,
@@ -428,6 +468,8 @@ export const AuditRepository = {
   failAudit,
   getAuditForWorkflow,
   insertCrawledBatch,
+  insertAuditLinks,
+  getLinksForAudit,
   insertIssues,
   insertLighthouseResults,
   getAuditForProject,

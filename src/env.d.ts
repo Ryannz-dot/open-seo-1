@@ -50,6 +50,15 @@ declare namespace Cloudflare {
     OPENROUTER_API_KEY?: string;
     // Optional OpenRouter model slug override (defaults in openrouter.ts).
     OPENROUTER_MODEL?: string;
+
+    // Google API key for the Chrome UX Report API (real-user Core Web Vitals).
+    CRUX_API_KEY?: string;
+
+    // Rank-check SERP provider: dataforseo (default), goanyapi, or gsc.
+    SERP_PROVIDER?: "dataforseo" | "goanyapi" | "gsc";
+
+    // GoAnyAPI key when SERP_PROVIDER=goanyapi.
+    GOANYAPI_API_KEY?: string;
   }
 }
 

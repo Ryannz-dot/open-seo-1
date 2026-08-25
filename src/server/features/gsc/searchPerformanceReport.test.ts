@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCannibalizationRows,
   buildStrikingDistanceRows,
   previousPeriod,
   sumSearchTotals,
   toDimensionRows,
+  toTrackedKeywordMap,
 } from "@/server/features/gsc/searchPerformanceReport";
 
 describe("sumSearchTotals", () => {
@@ -120,6 +122,39 @@ describe("buildStrikingDistanceRows", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].page).toBe("https://x.com/b");
     expect(rows[0].position).toBe(8);
+  });
+});
+
+describe("buildCannibalizationRows", () => {
+  it("flags queries with clicks on multiple URLs and joins tracker targetUrl", () => {
+    const tracked = toTrackedKeywordMap([
+      { keyword: "widgets", targetUrl: "https://example.com/a" },
+    ]);
+    const rows = buildCannibalizationRows(
+      [
+        pageRow("widgets", "https://example.com/a", 4, 100),
+        pageRow("widgets", "https://example.com/b", 6, 80),
+        pageRow("solo", "https://example.com/only", 3, 50),
+      ],
+      tracked,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      query: "widgets",
+      totalClicks: 2,
+      tracked: true,
+      targetUrl: "https://example.com/a",
+      targetMatchesTopPage: true,
+    });
+    expect(rows[0].pages).toHaveLength(2);
+  });
+
+  it("ignores queries with clicks on only one URL", () => {
+    const rows = buildCannibalizationRows(
+      [pageRow("only-one", "https://example.com/a", 5, 100)],
+      new Map(),
+    );
+    expect(rows).toHaveLength(0);
   });
 });
 

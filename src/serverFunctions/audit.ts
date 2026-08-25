@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { waitUntil } from "cloudflare:workers";
+import { AiCrawlerAccessService } from "@/server/features/audit/services/AiCrawlerAccessService";
+import { InternalLinkOpportunitiesService } from "@/server/features/audit/services/InternalLinkOpportunitiesService";
 import { AuditService } from "@/server/features/audit/services/AuditService";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { requireProjectContext } from "@/serverFunctions/middleware";
@@ -73,6 +75,31 @@ export const getCrawlProgress = createServerFn({ method: "POST" })
   .validator(getCrawlProgressSchema)
   .handler(async ({ data, context }) => {
     return AuditService.getCrawlProgress(data.auditId, context.projectId);
+  });
+
+export const getInternalLinkOpportunities = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getAuditResultsSchema)
+  .handler(async ({ data, context }) => {
+    return InternalLinkOpportunitiesService.getOpportunities({
+      projectId: context.projectId,
+      auditId: data.auditId,
+      limit: 20,
+    });
+  });
+
+export const getAiCrawlerAccessSummary = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getAuditHistorySchema)
+  .handler(async ({ context }) => {
+    const project = context.project;
+    if (!project.domain) {
+      return null;
+    }
+    return AiCrawlerAccessService.evaluate({
+      origin: `https://${project.domain}`,
+      checkLlmsTxt: true,
+    });
   });
 
 export const deleteAudit = createServerFn({ method: "POST" })

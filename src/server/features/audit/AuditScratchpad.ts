@@ -323,6 +323,30 @@ export class AuditScratchpad extends DurableObject {
     await this.ctx.storage.deleteAll();
   }
 
+  /** Export every stored link edge for persistence to audit_links. */
+  async exportAllLinks(): Promise<ScratchpadLinkRow[]> {
+    return this.ctx.storage.sql
+      .exec<{
+        source_page_id: string;
+        source_url: string;
+        target_url: string;
+        anchor: string | null;
+        is_nofollow: number;
+      }>(
+        `SELECT source_page_id, source_url, target_url, anchor, is_nofollow
+         FROM links
+         ORDER BY source_page_id, target_url`,
+      )
+      .toArray()
+      .map((row) => ({
+        sourcePageId: row.source_page_id,
+        sourceUrl: row.source_url,
+        targetUrl: row.target_url,
+        anchor: row.anchor,
+        isNofollow: row.is_nofollow === 1,
+      }));
+  }
+
   /** Same wipe exposed under the common erasure RPC used by the admin tool. */
   async destroyForErasure(): Promise<void> {
     await this.destroy();

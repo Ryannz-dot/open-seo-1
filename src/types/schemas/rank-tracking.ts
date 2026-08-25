@@ -119,6 +119,22 @@ export const addKeywordsSchema = z.object({
     .max(2000),
 });
 
+const gscOpportunityKeywordSchema = z.object({
+  keyword: z.string().min(1).max(MAX_TRACKED_KEYWORD_LENGTH),
+  targetUrl: z.string().min(1).optional(),
+});
+
+export const promoteGscOpportunitiesSchema = z.object({
+  projectId: z.string().uuid(),
+  trackerId: z.string().uuid().optional(),
+  keywords: z.array(gscOpportunityKeywordSchema).min(1).max(2000),
+  triggerCheck: z.boolean().optional(),
+});
+
+export const getTrackedKeywordsSchema = z.object({
+  projectId: z.string().uuid(),
+});
+
 export const removeKeywordsSchema = z.object({
   projectId: z.string().uuid(),
   configId: z.string().uuid(),

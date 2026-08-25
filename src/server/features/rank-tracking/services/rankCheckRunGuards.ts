@@ -1,6 +1,9 @@
 import { env } from "cloudflare:workers";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
+import {
+  resolveSerpRankProviderIdFromEnv,
+} from "@/server/lib/serp/SerpRankProvider";
 import type {
   RankCheckTriggerResult,
   RankTrackingConfig,
@@ -157,6 +160,7 @@ export async function beginRankCheckRun(input: {
       projectId: input.projectId,
       keywordsTotal: input.keywordsTotal,
       isSubsetRun: (input.keywordIds?.length ?? 0) > 0,
+      provider: resolveSerpRankProviderIdFromEnv(),
     });
 
     if (created) {

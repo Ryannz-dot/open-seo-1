@@ -198,10 +198,7 @@ async function getPublicReport(token: string): Promise<PublicReport> {
   };
 
   if (sections.includes("ranks")) {
-    report.ranks = await DashboardService.getOverview({
-      projectId: share.projectId,
-      domain: project.domain,
-    }).then((overview) => overview.rank);
+    report.ranks = await DashboardService.getRankSummary(share.projectId);
   }
 
   if (sections.includes("audit")) {

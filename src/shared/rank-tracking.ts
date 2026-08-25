@@ -72,12 +72,19 @@ export function pagesToDepth(pages: number): number {
   return pages * 10;
 }
 
+export type SerpRankProviderId = "dataforseo" | "goanyapi" | "gsc";
+
 export function estimateRankCheckCredits(
   keywordCount: number,
   devices: RankTrackingConfig["devices"],
   depth: number,
   method: RankCheckMethod,
+  provider: SerpRankProviderId = "dataforseo",
 ) {
+  if (provider === "goanyapi" || provider === "gsc") {
+    return { costUsd: 0, costCredits: 0 };
+  }
+
   const totalChecks = keywordCount * devicesCount(devices);
   const checksPerMeteredCall = method === "queued" ? MAX_TASKS_PER_POST : 1;
   let costUsd = 0;
