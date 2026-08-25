@@ -51,6 +51,12 @@ const toolCategories: ToolCategory[] = [
         description: "Add keywords to an existing rank tracker.",
       },
       {
+        name: "promote_gsc_opportunities_to_tracker",
+        title: "Promote GSC opportunities",
+        description:
+          "Add striking-distance or other GSC keywords to a rank tracker with optional target URLs.",
+      },
+      {
         name: "remove_rank_tracking_keywords",
         title: "Remove tracked keywords",
         description: "Stop tracking selected keyword IDs.",
@@ -100,6 +106,12 @@ const toolCategories: ToolCategory[] = [
         name: "get_ranked_keywords",
         title: "Get ranked keywords",
         description: "Find exact keyword, page, and rank rows.",
+      },
+      {
+        name: "diff_ranked_keywords",
+        title: "Diff ranked keywords",
+        description:
+          "Compare project vs competitor ranked keywords (gap, shared, overlap).",
       },
       {
         name: "get_domain_overview",
@@ -172,6 +184,17 @@ const toolCategories: ToolCategory[] = [
     ],
   },
   {
+    label: "Core Web Vitals",
+    tools: [
+      {
+        name: "get_crux_vitals",
+        title: "Get CrUX vitals",
+        description:
+          "Read real-user LCP, INP, and CLS from the Chrome UX Report, with weekly history.",
+      },
+    ],
+  },
+  {
     label: "Search Console",
     tools: [
       {
@@ -181,10 +204,59 @@ const toolCategories: ToolCategory[] = [
           "Read clicks, impressions, CTR, and position from Search Console.",
       },
       {
+        name: "get_keyword_cannibalization",
+        title: "Get keyword cannibalization",
+        description:
+          "Find queries whose clicks are split across multiple URLs, joined with rank tracker targets.",
+      },
+      {
         name: "inspect_urls",
         title: "Inspect URLs",
         description:
           "Check index status, crawl, and canonical for up to 10 URLs.",
+      },
+    ],
+  },
+  {
+    label: "Site Audit & Content",
+    tools: [
+      {
+        name: "run_site_audit",
+        title: "Run site audit",
+        description: "Crawl the site and collect SEO issues.",
+      },
+      {
+        name: "get_audit_status",
+        title: "Get audit status",
+        description: "Poll a running site audit.",
+      },
+      {
+        name: "get_audit_issues",
+        title: "Get audit issues",
+        description: "Read issues from a completed audit.",
+      },
+      {
+        name: "get_audit_pages",
+        title: "Get audit pages",
+        description: "Read crawled page rows from an audit.",
+      },
+      {
+        name: "get_internal_link_opportunities",
+        title: "Get internal link opportunities",
+        description:
+          "Suggest missing links from audit pages to project key pages.",
+      },
+      {
+        name: "get_ai_crawler_access",
+        title: "Get AI crawler access",
+        description:
+          "Check robots.txt for major AI crawlers and CSR shell pages.",
+      },
+      {
+        name: "build_content_brief",
+        title: "Build content brief",
+        description:
+          "Assemble intent, PAA, competing headings, and internal links for a keyword.",
       },
     ],
   },

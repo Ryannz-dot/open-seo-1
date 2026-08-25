@@ -74,8 +74,14 @@ function analyzeHtmlWithCheerio(html: string, pageUrl: string): PageAnalysis {
   });
 
   let hasStructuredData = false;
-  $('script[type="application/ld+json"]').each(() => {
-    hasStructuredData = true;
+  let scriptCount = 0;
+  $("script").each((_, el) => {
+    const type = $(el).attr("type")?.toLowerCase();
+    if (type === "application/ld+json") {
+      hasStructuredData = true;
+      return;
+    }
+    scriptCount += 1;
   });
 
   const hreflangTags: string[] = [];
@@ -99,6 +105,7 @@ function analyzeHtmlWithCheerio(html: string, pageUrl: string): PageAnalysis {
     h1s,
     headingOrder,
     wordCount,
+    scriptCount,
     bodyText,
     images,
     links: Array.from(linksByTarget.values()),

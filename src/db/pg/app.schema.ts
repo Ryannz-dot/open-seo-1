@@ -260,6 +260,7 @@ export const rankTrackingKeywords = pgTable(
       .notNull()
       .references(() => rankTrackingConfigs.id, { onDelete: "cascade" }),
     keyword: text("keyword").notNull(),
+    targetUrl: text("target_url"),
     searchVolume: integer("search_volume"),
     keywordDifficulty: integer("keyword_difficulty"),
     cpc: real("cpc"),
@@ -297,6 +298,11 @@ export const rankCheckRuns = pgTable(
     keywordsTotal: integer("keywords_total").notNull().default(0),
     keywordsChecked: integer("keywords_checked").notNull().default(0),
     isSubsetRun: boolean("is_subset_run").notNull().default(false),
+    provider: text("provider", {
+      enum: ["dataforseo", "goanyapi", "gsc"],
+    })
+      .notNull()
+      .default("dataforseo"),
     errorMessage: text("error_message"),
     startedAt: timestampColumn("started_at").notNull().default(isoNow),
     completedAt: timestampColumn("completed_at"),

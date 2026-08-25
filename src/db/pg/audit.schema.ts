@@ -90,6 +90,7 @@ export const auditPages = pgTable(
     headingOrderJson: text("heading_order_json"),
     // Content
     wordCount: integer("word_count").notNull().default(0),
+    scriptCount: integer("script_count"),
     // Images
     imagesTotal: integer("images_total").notNull().default(0),
     imagesMissingAlt: integer("images_missing_alt").notNull().default(0),
@@ -122,8 +123,28 @@ export const auditPages = pgTable(
   (table) => [index("audit_pages_audit_url_idx").on(table.auditId, table.url)],
 );
 
-// Link edges live in the per-audit AuditScratchpad Durable Object for the
-// duration of the crawl; they are never persisted to the app DB.
+// Internal/external link edges flushed from the scratchpad at finalize.
+export const auditLinks = pgTable(
+  "audit_links",
+  {
+    id: text("id").primaryKey(),
+    auditId: text("audit_id")
+      .notNull()
+      .references(() => audits.id, { onDelete: "cascade" }),
+    sourcePageId: text("source_page_id")
+      .notNull()
+      .references(() => auditPages.id, { onDelete: "cascade" }),
+    sourceUrl: text("source_url").notNull(),
+    targetUrl: text("target_url").notNull(),
+    anchor: text("anchor"),
+    isInternal: boolean("is_internal").notNull().default(true),
+    isNofollow: boolean("is_nofollow").notNull().default(false),
+  },
+  (table) => [
+    index("audit_links_audit_target_idx").on(table.auditId, table.targetUrl),
+    index("audit_links_source_page_id_idx").on(table.sourcePageId),
+  ],
+);
 
 // One row per (issue type, affected page)
 export const auditIssues = pgTable(

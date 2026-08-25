@@ -12,6 +12,7 @@ import {
   resolveIssueSeverity,
 } from "@/client/features/audit/results/IssuesView";
 import { PagesTable } from "@/client/features/audit/results/PagesTable";
+import { InternalLinkOpportunitiesPanel } from "@/client/features/audit/results/InternalLinkOpportunitiesPanel";
 import {
   ExportDropdown,
   PerformanceTable,
@@ -110,11 +111,22 @@ export function ResultsView({
 
           {activeTab === "issues" && <IssuesView issues={issues} />}
           {activeTab === "pages" && (
-            <PagesTable
-              pages={pages}
-              startUrl={audit.startUrl}
-              issues={issues}
-            />
+            <>
+              <PagesTable
+                pages={pages}
+                startUrl={audit.startUrl}
+                issues={issues}
+              />
+              <div className="mt-6 space-y-2">
+                <h3 className="text-sm font-semibold">
+                  Internal link opportunities
+                </h3>
+                <InternalLinkOpportunitiesPanel
+                  projectId={projectId}
+                  auditId={audit.id}
+                />
+              </div>
+            </>
           )}
           {activeTab === "performance" && lighthouse.length > 0 && (
             <PerformanceTable

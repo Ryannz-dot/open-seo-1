@@ -39,6 +39,7 @@ function makePage(overrides: Partial<CrawledPageResult>): CrawledPageResult {
     h6Count: 0,
     headingOrder: [1, 2, 3],
     wordCount: 500,
+    scriptCount: 0,
     contentHash: "abc123",
     isHtml: true,
     htmlBytes: 10_000,

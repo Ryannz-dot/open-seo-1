@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("cloudflare:workers", () => ({
   WorkflowEntrypoint: vi.fn(),
+  env: { DATABASE_PROVIDER: "d1" },
 }));
 vi.mock("cloudflare:workflows", () => ({
   NonRetryableError: class extends Error {},

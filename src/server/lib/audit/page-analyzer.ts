@@ -65,6 +65,7 @@ export function analyzeHtml(
   let ogDescription: string | null = null;
   let ogImage: string | null = null;
   let hasStructuredData = false;
+  let scriptCount = 0;
   const hreflangTags: string[] = [];
 
   const h1s: string[] = [];
@@ -166,6 +167,9 @@ export function analyzeHtml(
             }
             break;
           case "script":
+            if (attribs["type"] !== "application/ld+json") {
+              scriptCount += 1;
+            }
             if (attribs["type"] === "application/ld+json") {
               hasStructuredData = true;
             }
@@ -252,6 +256,7 @@ export function analyzeHtml(
     h1s,
     headingOrder,
     wordCount,
+    scriptCount,
     bodyText,
     images,
     links: Array.from(linksByTarget.values()),

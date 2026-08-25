@@ -258,6 +258,7 @@ export const rankTrackingKeywords = sqliteTable(
       .notNull()
       .references(() => rankTrackingConfigs.id, { onDelete: "cascade" }),
     keyword: text("keyword").notNull(),
+    targetUrl: text("target_url"),
     searchVolume: integer("search_volume"),
     keywordDifficulty: integer("keyword_difficulty"),
     cpc: real("cpc"),
@@ -299,6 +300,11 @@ export const rankCheckRuns = sqliteTable(
     isSubsetRun: integer("is_subset_run", { mode: "boolean" })
       .notNull()
       .default(false),
+    provider: text("provider", {
+      enum: ["dataforseo", "goanyapi", "gsc"],
+    })
+      .notNull()
+      .default("dataforseo"),
     errorMessage: text("error_message"),
     startedAt: text("started_at")
       .notNull()

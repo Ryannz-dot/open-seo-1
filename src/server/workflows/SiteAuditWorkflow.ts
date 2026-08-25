@@ -12,7 +12,10 @@ import {
 import { withPgClient } from "@/db";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
+import { flushAuditLinks } from "@/server/features/audit/services/flushAuditLinks";
+import { getAuditScratchpad } from "@/server/features/audit/AuditScratchpad";
 import { classifyAuditError } from "@/server/lib/audit/audit-errors";
+import { getOrigin } from "@/server/lib/audit/url-utils";
 import type { AuditConfig } from "@/server/lib/audit/types";
 import { captureServerError, captureServerEvent } from "@/server/lib/posthog";
 import { runAuditPhases } from "@/server/workflows/siteAuditWorkflowPhases";
@@ -114,6 +117,10 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
             run_lighthouse: config.lighthouseStrategy !== "none",
           },
         });
+        if ((runningAudit?.pagesCrawled ?? 0) > 0) {
+          await flushAuditLinks(auditId, getOrigin(startUrl));
+        }
+        await getAuditScratchpad(auditId).destroy();
       });
       throw error;
     }

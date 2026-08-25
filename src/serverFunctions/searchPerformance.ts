@@ -7,13 +7,17 @@ import {
 import {
   resolveDateRange,
   type GscPerformanceFilter,
+  type GscSearchType,
 } from "@/server/features/gsc/searchAnalytics";
 import {
   buildStrikingDistanceRows,
+  buildCannibalizationRows,
   previousPeriod,
   sumSearchTotals,
   toDimensionRows,
+  toTrackedKeywordMap,
 } from "@/server/features/gsc/searchPerformanceReport";
+import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   searchPerformanceInputSchema,
@@ -33,9 +37,14 @@ const EXPORT_ROW_LIMIT = 1000;
 /** Build GSC filter groups shared by every call. Device applies everywhere;
  *  country applies everywhere except the country breakdown itself (so the
  *  dropdown keeps every option visible while one country is selected). */
-function buildGscFilters(data: { device?: string; country?: string }): {
+function buildGscFilters(data: {
+  device?: string;
+  country?: string;
+  searchType?: string;
+}): {
   deviceFilters: GscPerformanceFilter[];
   filters: GscPerformanceFilter[];
+  searchType: GscSearchType;
 } {
   const deviceFilters: GscPerformanceFilter[] = data.device
     ? [{ dimension: "device", operator: "equals", expression: data.device }]
@@ -46,7 +55,11 @@ function buildGscFilters(data: { device?: string; country?: string }): {
         { dimension: "country", operator: "equals", expression: data.country },
       ]
     : deviceFilters;
-  return { deviceFilters, filters };
+  return {
+    deviceFilters,
+    filters,
+    searchType: (data.searchType ?? "web") as GscSearchType,
+  };
 }
 
 /** Not connected, or a dead/denied grant (token failure or 401/403): the page
@@ -71,7 +84,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
     });
     const prev = previousPeriod(startDate, endDate);
     const projectId = context.projectId;
-    const { deviceFilters, filters } = buildGscFilters(data);
+    const { deviceFilters, filters, searchType } = buildGscFilters(data);
 
     try {
       const [current, previous, queryPages, countries] = await Promise.all([
@@ -82,6 +95,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
           dimensions: ["date"],
           filters,
           rowLimit: DAILY_ROW_LIMIT,
+          type: searchType,
         }),
         GscService.getPerformance({
           projectId,
@@ -90,6 +104,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
           dimensions: ["date"],
           filters,
           rowLimit: DAILY_ROW_LIMIT,
+          type: searchType,
         }),
         GscService.getPerformance({
           projectId,
@@ -98,6 +113,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
           dimensions: ["query", "page"],
           filters,
           rowLimit: STRIKING_DISTANCE_FETCH_LIMIT,
+          type: searchType,
         }),
         GscService.getPerformance({
           projectId,
@@ -106,6 +122,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
           dimensions: ["country"],
           filters: deviceFilters,
           rowLimit: COUNTRY_ROW_LIMIT,
+          type: searchType,
         }),
       ]);
 
@@ -142,7 +159,7 @@ export const getSearchPerformanceTable = createServerFn({ method: "POST" })
     const { startDate, endDate } = resolveDateRange({
       dateRange: data.dateRange,
     });
-    const { filters } = buildGscFilters(data);
+    const { filters, searchType } = buildGscFilters(data);
     const offset = (data.page - 1) * data.pageSize;
 
     try {
@@ -155,6 +172,7 @@ export const getSearchPerformanceTable = createServerFn({ method: "POST" })
         // One extra row tells us whether a further page exists.
         rowLimit: data.pageSize + 1,
         startRow: offset,
+        type: searchType,
       });
 
       const fetched = toDimensionRows(result.rows);
@@ -188,7 +206,7 @@ export const exportSearchPerformanceTable = createServerFn({ method: "POST" })
     const { startDate, endDate } = resolveDateRange({
       dateRange: data.dateRange,
     });
-    const { filters } = buildGscFilters(data);
+    const { filters, searchType } = buildGscFilters(data);
 
     const result = await GscService.getPerformance({
       projectId: context.projectId,
@@ -197,10 +215,56 @@ export const exportSearchPerformanceTable = createServerFn({ method: "POST" })
       dimensions: [data.dimension],
       filters,
       rowLimit: EXPORT_ROW_LIMIT,
+      type: searchType,
     });
 
     return {
       dimension: data.dimension,
       rows: toDimensionRows(result.rows),
     };
+  });
+
+/**
+ * Cannibalized queries: clicks split across multiple URLs, joined with rank
+ * tracker keywords (including optional targetUrl). Free first-party GSC data.
+ */
+export const getSearchPerformanceCannibalization = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(searchPerformanceInputSchema)
+  .handler(async ({ data, context }) => {
+    const { startDate, endDate } = resolveDateRange({
+      dateRange: data.dateRange,
+    });
+    const { filters, searchType } = buildGscFilters(data);
+
+    try {
+      const [performance, trackedKeywords] = await Promise.all([
+        GscService.getPerformance({
+          projectId: context.projectId,
+          startDate,
+          endDate,
+          dimensions: ["query", "page"],
+          filters,
+          rowLimit: STRIKING_DISTANCE_FETCH_LIMIT,
+          type: searchType,
+        }),
+        RankTrackingRepository.getTrackedKeywordsForProject(context.projectId),
+      ]);
+
+      return {
+        connected: true as const,
+        range: { startDate, endDate },
+        rows: buildCannibalizationRows(
+          performance.rows,
+          toTrackedKeywordMap(trackedKeywords),
+        ),
+      };
+    } catch (error) {
+      if (isExpectedConnectionFailure(error)) {
+        return { connected: false as const };
+      }
+      throw error;
+    }
   });

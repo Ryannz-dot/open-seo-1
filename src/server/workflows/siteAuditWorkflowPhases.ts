@@ -13,6 +13,7 @@ import {
 } from "@/server/lib/audit/url-utils";
 import { isCrawlableUrl } from "@/server/lib/audit/url-policy";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
+import { flushAuditLinks } from "@/server/features/audit/services/flushAuditLinks";
 import { getAuditScratchpad } from "@/server/features/audit/AuditScratchpad";
 import { AuditProgressKV } from "@/server/lib/audit/progress-kv";
 import { runMultipageChecks } from "@/server/lib/audit/issues/multipage";
@@ -379,6 +380,7 @@ async function finalizeAudit(args: {
         run_lighthouse: config.lighthouseStrategy !== "none",
       },
     });
+    await flushAuditLinks(auditId, getOrigin(startUrl));
     await AuditProgressKV.clear(auditId);
     // Crawl scratch state (frontier, links, mirror) is no longer needed.
     await getAuditScratchpad(auditId).destroy();

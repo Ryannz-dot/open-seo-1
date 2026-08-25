@@ -31,6 +31,40 @@ type StrikingDistanceRow = {
   position: number;
 };
 
+export type CannibalizationPage = {
+  url: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+};
+
+export type CannibalizationRow = {
+  query: string;
+  pages: CannibalizationPage[];
+  totalClicks: number;
+  tracked: boolean;
+  targetUrl: string | null;
+  targetMatchesTopPage: boolean | null;
+};
+
+export type TrackedKeywordRef = {
+  keyword: string;
+  targetUrl: string | null;
+};
+
+export function toTrackedKeywordMap(keywords: TrackedKeywordRef[]) {
+  const map = new Map<string, { targetUrl: string | null }>();
+  for (const row of keywords) {
+    const key = row.keyword.trim().toLowerCase();
+    if (!key) continue;
+    const existing = map.get(key);
+    if (!existing || (row.targetUrl && !existing.targetUrl)) {
+      map.set(key, { targetUrl: row.targetUrl ?? null });
+    }
+  }
+  return map;
+}
+
 // "Striking distance" = already ranking, not yet in the top spots: the queries
 // where a content improvement most plausibly moves real traffic.
 const STRIKING_DISTANCE_MIN_POSITION = 5;
@@ -118,6 +152,61 @@ export function buildStrikingDistanceRows(
         row.position <= STRIKING_DISTANCE_MAX_POSITION,
     )
     .toSorted((a, b) => b.impressions - a.impressions)
+    .slice(0, limit);
+}
+
+/** Queries whose clicks are split across multiple URLs. Joins rank-tracker
+ *  keywords (with optional targetUrl) when present. */
+export function buildCannibalizationRows(
+  rows: GscSearchAnalyticsRow[],
+  trackedKeywords: Map<string, { targetUrl: string | null }>,
+  limit: number = 100,
+): CannibalizationRow[] {
+  const pagesByQuery = new Map<string, CannibalizationPage[]>();
+
+  for (const row of rows) {
+    const query = row.keys?.[0];
+    const page = row.keys?.[1];
+    if (!query || !page) continue;
+
+    const pages = pagesByQuery.get(query) ?? [];
+    pages.push({
+      url: page,
+      clicks: row.clicks,
+      impressions: row.impressions,
+      position: row.position,
+    });
+    pagesByQuery.set(query, pages);
+  }
+
+  const output: CannibalizationRow[] = [];
+  for (const [query, pages] of pagesByQuery) {
+    const pagesWithClicks = pages.filter((page) => page.clicks > 0);
+    if (pagesWithClicks.length < 2) continue;
+
+    const sorted = pages.toSorted((a, b) => {
+      if (b.clicks !== a.clicks) return b.clicks - a.clicks;
+      return b.impressions - a.impressions;
+    });
+    const tracked = trackedKeywords.get(query.trim().toLowerCase());
+    const targetUrl = tracked?.targetUrl ?? null;
+
+    output.push({
+      query,
+      pages: sorted,
+      totalClicks: pages.reduce((sum, page) => sum + page.clicks, 0),
+      tracked: !!tracked,
+      targetUrl,
+      targetMatchesTopPage: targetUrl
+        ? sorted[0]?.url === targetUrl
+        : tracked
+          ? false
+          : null,
+    });
+  }
+
+  return output
+    .toSorted((a, b) => b.totalClicks - a.totalClicks)
     .slice(0, limit);
 }
 

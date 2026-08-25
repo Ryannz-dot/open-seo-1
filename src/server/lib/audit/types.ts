@@ -72,6 +72,8 @@ export interface PageAnalysis {
 
   // Content
   wordCount: number;
+  /** Count of `<script>` tags in the HTML document. */
+  scriptCount: number;
   bodyText: string;
 
   // Images
@@ -133,6 +135,7 @@ export interface CrawledPageResult {
   h6Count: number;
   headingOrder: number[];
   wordCount: number;
+  scriptCount: number;
   contentHash: string | null;
   /**
    * True when an HTML document was fetched and analyzed. Gates the content

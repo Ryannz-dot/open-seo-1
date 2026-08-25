@@ -20,6 +20,10 @@ import {
   projects,
 } from "@/db/schema";
 import { DB_BATCH_SIZE, executeInBatches } from "@/db/runBatch";
+import {
+  assertSerpRankProviderConfigured,
+  resolveSerpRankProviderIdFromEnv,
+} from "@/server/lib/serp/SerpRankProvider";
 import type { RankTrackingSkipReason } from "@/shared/rank-tracking";
 import {
   getLatestSnapshotsForKeywords,
@@ -216,10 +220,18 @@ async function tryCreateRun(data: {
   projectId: string;
   keywordsTotal: number;
   isSubsetRun?: boolean;
+  provider?: "dataforseo" | "goanyapi" | "gsc";
 }) {
+  assertSerpRankProviderConfigured(
+    data.provider ?? resolveSerpRankProviderIdFromEnv(),
+  );
   const inserted = await db
     .insert(rankCheckRuns)
-    .values({ ...data, status: "pending" })
+    .values({
+      ...data,
+      provider: data.provider ?? resolveSerpRankProviderIdFromEnv(),
+      status: "pending",
+    })
     .onConflictDoNothing()
     .returning({ id: rankCheckRuns.id });
   return Boolean(inserted[0]);
@@ -315,7 +327,12 @@ async function getKeywordsForConfig(configId: string) {
 }
 
 async function addKeywordsToConfig(
-  keywords: Array<{ id: string; configId: string; keyword: string }>,
+  keywords: Array<{
+    id: string;
+    configId: string;
+    keyword: string;
+    targetUrl?: string | null;
+  }>,
 ) {
   const insertedIds: string[] = [];
 
@@ -464,6 +481,28 @@ async function getKeywordCountsForConfigs(configIds: string[]) {
   return counts;
 }
 
+async function getTrackedKeywordsForProject(projectId: string) {
+  const configs = await getConfigsForProject(projectId);
+  if (configs.length === 0) return [];
+
+  const configIds = configs.map((config) => config.id);
+  const rows: Array<{ keyword: string; targetUrl: string | null }> = [];
+
+  for (let i = 0; i < configIds.length; i += DB_BATCH_SIZE) {
+    const chunk = configIds.slice(i, i + DB_BATCH_SIZE);
+    const batch = await db
+      .select({
+        keyword: rankTrackingKeywords.keyword,
+        targetUrl: rankTrackingKeywords.targetUrl,
+      })
+      .from(rankTrackingKeywords)
+      .where(inArray(rankTrackingKeywords.configId, chunk));
+    rows.push(...batch);
+  }
+
+  return rows;
+}
+
 export const RankTrackingRepository = {
   getConfigsForProject,
   getConfigById,
@@ -485,6 +524,7 @@ export const RankTrackingRepository = {
   updateKeywordMetrics,
   getKeywordCountForConfig,
   getKeywordCountsForConfigs,
+  getTrackedKeywordsForProject,
   getConfigSummaries,
   getLatestSnapshotsForKeywords,
   getSnapshotsBeforeDate,

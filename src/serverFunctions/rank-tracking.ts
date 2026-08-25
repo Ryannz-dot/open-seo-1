@@ -20,7 +20,10 @@ import {
   getKeywordHistorySchema,
   getConfigTrendSchema,
   getPositionMatrixSchema,
+  promoteGscOpportunitiesSchema,
+  getTrackedKeywordsSchema,
 } from "@/types/schemas/rank-tracking";
+import { promoteGscOpportunitiesToTracker } from "@/server/features/rank-tracking/services/promoteGscOpportunities";
 
 export interface RankKeywordHistoryPoint {
   device: "desktop" | "mobile";
@@ -319,4 +322,63 @@ export const getRankPositionMatrix = createServerFn({ method: "POST" })
       data.device,
       data.runLimit,
     );
+  });
+
+export const getProjectTrackedKeywords = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getTrackedKeywordsSchema)
+  .handler(async ({ context }) => {
+    return RankTrackingRepository.getTrackedKeywordsForProject(
+      context.projectId,
+    );
+  });
+
+export const promoteGscOpportunitiesToTrackerFn = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(promoteGscOpportunitiesSchema)
+  .handler(async ({ data, context }) => {
+    const result = await promoteGscOpportunitiesToTracker({
+      projectId: context.projectId,
+      projectMarket: context.project,
+      projectDomain: context.project.domain,
+      keywords: data.keywords,
+      trackerId: data.trackerId,
+    });
+
+    let checkTriggered = false;
+    if (data.triggerCheck && result.addedIds.length > 0) {
+      try {
+        const triggerResult = await RankTrackingService.triggerCheck({
+          configId: result.trackerId,
+          projectId: context.projectId,
+          billingCustomer: context,
+          keywordIds: result.addedIds,
+        });
+        checkTriggered = triggerResult.ok;
+        if (!triggerResult.ok) {
+          console.info(
+            "[rank-tracking] auto-check skipped: %s",
+            triggerResult.reason,
+          );
+        }
+      } catch (err) {
+        logAutoActionFailure("auto-check", err);
+      }
+    }
+
+    if (result.added > 0) {
+      try {
+        await RankTrackingService.refreshKeywordMetrics(
+          result.trackerId,
+          context.projectId,
+          context,
+        );
+      } catch (err) {
+        logAutoActionFailure("auto-metrics-refresh", err);
+      }
+    }
+
+    return { ...result, checkTriggered };
   });

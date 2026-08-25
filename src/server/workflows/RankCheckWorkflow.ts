@@ -15,6 +15,11 @@ import {
 } from "@/server/workflows/rankCheckPaths";
 import { pgStep } from "@/server/workflows/pgStep";
 import { createDataforseoClient } from "@/server/lib/dataforseo";
+import {
+  assertSerpRankProviderConfigured,
+  resolveSerpRankProvider,
+  resolveSerpRankProviderIdFromEnv,
+} from "@/server/lib/serp/SerpRankProvider";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { AppError } from "@/server/lib/errors";
 import { autumn } from "@/server/billing/autumn";
@@ -85,11 +90,14 @@ export async function prepareRankCheckKeywords(input: {
     throw new AppError("INTERNAL_ERROR", "No keywords to track");
   }
 
+  const providerId = resolveSerpRankProviderIdFromEnv();
+  assertSerpRankProviderConfigured(providerId);
   const { costCredits } = estimateRankCheckCredits(
     trackingKeywords.length,
     input.devices,
     input.serpDepth,
     input.trigger === "scheduled" ? "queued" : "live",
+    providerId,
   );
   if (input.maxCostCredits != null && costCredits > input.maxCostCredits) {
     throw new AppError(
@@ -125,6 +133,7 @@ export async function prepareRankCheckKeywords(input: {
 
   await RankTrackingRepository.updateRun(input.runId, {
     keywordsTotal: trackingKeywords.length,
+    provider: providerId,
   });
 
   return {
@@ -132,6 +141,7 @@ export async function prepareRankCheckKeywords(input: {
       id: kw.id,
       keyword: kw.keyword,
     })),
+    providerId,
   };
 }
 
@@ -331,15 +341,25 @@ export class RankCheckWorkflow extends WorkflowEntrypoint<
       );
 
       const keywords = prepareResult.keywords;
-      const client = createDataforseoClient(billingCustomer);
+      const provider = resolveSerpRankProvider({
+        billingCustomer,
+        projectId,
+      });
+      const client =
+        provider.supportsQueuedTasks ?
+          createDataforseoClient(billingCustomer)
+        : null;
 
-      console.log(`[rank-check] ${runId} loaded ${keywords.length} keywords`);
+      console.log(
+        `[rank-check] ${runId} loaded ${keywords.length} keywords (provider=${provider.id})`,
+      );
 
       let batchError: string | null = null;
       let queueStats: QueuedCheckStats | null = null;
 
       try {
         const checkContext = {
+          provider,
           client,
           keywords,
           devices,
@@ -352,7 +372,7 @@ export class RankCheckWorkflow extends WorkflowEntrypoint<
         };
         // Scheduled checks use DataForSEO's task queue (~30% of live cost);
         // manual checks stay on the live endpoint for instant results.
-        if (trigger === "scheduled") {
+        if (trigger === "scheduled" && provider.supportsQueuedTasks) {
           queueStats = await runQueuedCheck(step, checkContext);
         } else {
           await runLiveCheck(step, checkContext);

@@ -10,6 +10,7 @@ import type {
   RankCheckResult,
   RankCheckTaskInput,
 } from "@/server/lib/dataforseo";
+import type { SerpRankProvider } from "@/server/lib/serp/SerpRankProvider";
 import type { RankTrackingConfig } from "@/types/schemas/rank-tracking";
 import { KEYWORDS_PER_BATCH } from "@/shared/rank-tracking";
 import { pgStep } from "@/server/workflows/pgStep";
@@ -41,7 +42,9 @@ function mapResultsToSnapshotRows(
 }
 
 interface CheckContext {
-  client: ReturnType<typeof createDataforseoClient>;
+  provider: SerpRankProvider;
+  /** DataForSEO client for queued task_post/task_get; null for other providers. */
+  client: ReturnType<typeof createDataforseoClient> | null;
   keywords: KeywordEntry[];
   devices: RankTrackingConfig["devices"];
   serpDepth: number;
@@ -85,7 +88,7 @@ async function checkBatchLive(
 ): Promise<number> {
   const settled = await Promise.allSettled(
     tasks.map((task) =>
-      ctx.client.serp
+      ctx.provider
         .rankCheck({
           keyword: task.keyword,
           keywordId: task.keywordId,
@@ -274,6 +277,17 @@ export async function runQueuedCheck(
   step: WorkflowStep,
   ctx: CheckContext,
 ): Promise<QueuedCheckStats> {
+  if (!ctx.provider.supportsQueuedTasks || !ctx.client) {
+    await runLiveCheck(step, ctx);
+    return {
+      queueTasks: 0,
+      queueCollected: 0,
+      fallbackTasks: 0,
+      fallbackChecked: 0,
+    };
+  }
+
+  const client = ctx.client;
   const taskInputs = expandToTaskInputs(ctx.keywords, ctx.devices);
 
   // Post all tasks to the queue, <=100 per request, one metered step each.
@@ -292,7 +306,7 @@ export async function runQueuedCheck(
         `post-tasks-${postIndex}`,
         SINGLE_ATTEMPT_STEP_CONFIG,
         async () =>
-          ctx.client.serp.rankCheckTaskPost({
+          client.serp.rankCheckTaskPost({
             tasks: chunk,
             locationCode: ctx.locationCode,
             languageCode: ctx.languageCode,
