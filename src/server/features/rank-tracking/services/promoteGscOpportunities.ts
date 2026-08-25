@@ -1,7 +1,7 @@
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { RankTrackingService } from "@/server/features/rank-tracking/services/RankTrackingService";
 import { AppError } from "@/server/lib/errors";
-import { estimateRankCheckCredits } from "@/shared/rank-tracking";
+import { estimateRankCheckCredits, devicesCount } from "@/shared/rank-tracking";
 import type { RankTrackingConfig } from "@/types/schemas/rank-tracking";
 
 export type GscOpportunityKeyword = {
@@ -85,6 +85,7 @@ export async function promoteGscOpportunitiesToTracker(
     config.serpDepth,
     "live",
   );
+  const totalChecks = persistedCount * devicesCount(config.devices);
 
   return {
     trackerId: config.id,
@@ -96,7 +97,7 @@ export async function promoteGscOpportunitiesToTracker(
       costUsd: liveCheckEstimate.costUsd,
       costCredits: liveCheckEstimate.costCredits,
       keywordCount: persistedCount,
-      totalChecks: liveCheckEstimate.totalChecks,
+      totalChecks,
     },
   };
 }

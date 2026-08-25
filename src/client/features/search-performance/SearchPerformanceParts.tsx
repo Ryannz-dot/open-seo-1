@@ -437,7 +437,7 @@ function PromoteToRankTrackerModal({
           <p className="mt-1 text-xs text-base-content/60">
             {projectedCount} keywords × {devicesCount(estimateDevices)} device
             {devicesCount(estimateDevices) === 1 ? "" : "s"} ={" "}
-            {liveEstimate.totalChecks} SERP checks.
+            {projectedCount * devicesCount(estimateDevices)} SERP checks.
           </p>
         </div>
       ) : null}

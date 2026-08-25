@@ -8,10 +8,10 @@ import {
 import {
   resolveDateRange,
   GSC_DATE_RANGES,
-  GSC_DEVICES,
   GSC_SEARCH_TYPES,
   type GscPerformanceFilter,
 } from "@/server/features/gsc/searchAnalytics";
+import { GSC_DEVICES } from "@/types/schemas/search-performance";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { mcpResponse } from "@/server/mcp/formatters";
@@ -152,12 +152,13 @@ export const getKeywordCannibalizationTool = {
         args.rowLimit ?? 100,
       );
 
-      const table = formatMcpTable(COLUMNS, rows, TEXT_SUMMARY_ROWS);
+      const preview = rows.slice(0, TEXT_SUMMARY_ROWS);
+      const table = formatMcpTable(preview, COLUMNS);
       return mcpResponse({
         text:
           rows.length === 0
             ? `No cannibalized queries found for ${startDate} to ${endDate}. Cannibalization is flagged when a query earns clicks on more than one URL.`
-            : `Found ${rows.length} cannibalized quer${rows.length === 1 ? "y" : "ies"} for ${startDate} to ${endDate}.\n\n${table}`,
+            : `Found ${rows.length} cannibalized quer${rows.length === 1 ? "y" : "ies"} for ${startDate} to ${endDate}.\n\n${table}${rows.length > preview.length ? `\n…and ${rows.length - preview.length} more` : ""}`,
         meta: buildProjectMeta(
           context,
           args.projectId,
