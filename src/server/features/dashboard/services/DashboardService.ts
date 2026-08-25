@@ -283,5 +283,6 @@ async function ensureBacklinkSnapshot(input: {
 export const DashboardService = {
   getActivation,
   getOverview,
+  getRankSummary,
   ensureBacklinkSnapshot,
 };

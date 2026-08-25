@@ -15,6 +15,9 @@ import {
   GscCard,
 } from "@/client/features/dashboard/DashboardCards";
 import { Ga4Card } from "@/client/features/dashboard/Ga4Card";
+import { CruxCard } from "@/client/features/dashboard/CruxCard";
+import { AiCrawlerAccessCard } from "@/client/features/dashboard/AiCrawlerAccessCard";
+import { ReportShareCard } from "@/client/features/dashboard/ReportShareCard";
 import { McpConnectCard } from "@/client/features/dashboard/McpConnectCard";
 import { WorkspaceMergeBanner } from "@/client/features/dashboard/WorkspaceMergeBanner";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
@@ -25,6 +28,7 @@ import {
   markDashboardCompetitorClicked,
   refreshDashboardBacklinkSnapshot,
 } from "@/serverFunctions/dashboard";
+import { getCruxApiKeyStatus } from "@/serverFunctions/crux";
 import { setProjectDomain } from "@/serverFunctions/projects";
 import type { DashboardHeroStep } from "@/types/schemas/dashboard";
 
@@ -243,6 +247,10 @@ export function DashboardPage({ projectId }: { projectId: string }) {
     queryKey: ["dashboardOverview", projectId],
     queryFn: () => getDashboardOverview({ data: { projectId } }),
   });
+  const cruxKeyQuery = useQuery({
+    queryKey: ["cruxApiKeyStatus"],
+    queryFn: () => getCruxApiKeyStatus(),
+  });
 
   const activation = activationQuery.data;
   const overview = overviewQuery.data;
@@ -281,7 +289,7 @@ export function DashboardPage({ projectId }: { projectId: string }) {
   // Wait for the overview too: rendering cards from `overview === undefined`
   // flashes their empty states (and reshuffles the data-first sort) once the
   // real data lands. An overview error falls through so the page still loads.
-  if (!activation || overviewQuery.isPending) {
+  if (!activation || overviewQuery.isPending || cruxKeyQuery.isPending) {
     return (
       <div
         className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-4 md:px-6 md:py-6"
@@ -300,6 +308,7 @@ export function DashboardPage({ projectId }: { projectId: string }) {
   const showBacklinks = activation.domain !== null;
   const gscConnected = activation.gsc.connected;
   const ga4Connected = activation.ga4.connected;
+  const cruxConfigured = cruxKeyQuery.data?.configured === true;
 
   return (
     <div className="px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
@@ -309,6 +318,8 @@ export function DashboardPage({ projectId }: { projectId: string }) {
         <WorkspaceMergeBanner />
 
         <OnboardingChecklist projectId={projectId} activation={activation} />
+
+        <ReportShareCard projectId={projectId} />
 
         {/* Every card is half width on large screens (only the checklist spans).
           Cards with data render before setup pitches and empty states. */}
@@ -367,6 +378,30 @@ export function DashboardPage({ projectId }: { projectId: string }) {
                         projectId={projectId}
                         backlinks={overview?.backlinks ?? null}
                         refreshing={refreshMutation.isPending}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+            ...(activation.domain !== null
+              ? [
+                  {
+                    key: "ai-crawler",
+                    hasData: true,
+                    node: (
+                      <AiCrawlerAccessCard
+                        projectId={projectId}
+                        domain={activation.domain}
+                      />
+                    ),
+                  },
+                  {
+                    key: "crux",
+                    hasData: cruxConfigured,
+                    node: (
+                      <CruxCard
+                        projectId={projectId}
+                        configured={cruxConfigured}
                       />
                     ),
                   },
