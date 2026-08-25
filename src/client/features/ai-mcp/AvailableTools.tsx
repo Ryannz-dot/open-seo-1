@@ -108,6 +108,12 @@ const toolCategories: ToolCategory[] = [
         description: "Find exact keyword, page, and rank rows.",
       },
       {
+        name: "diff_ranked_keywords",
+        title: "Diff ranked keywords",
+        description:
+          "Compare project vs competitor ranked keywords (gap, shared, overlap).",
+      },
+      {
         name: "get_domain_overview",
         title: "Get domain overview",
         description: "Summarize a domain's organic footprint.",

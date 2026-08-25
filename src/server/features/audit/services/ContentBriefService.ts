@@ -80,9 +80,12 @@ async function fetchTopSerpUrls(input: {
 
   const results = parsed.data.data?.serp?.results ?? [];
   const urls = results
-    .filter((row) => row.type === "organic" && row.url)
+    .filter(
+      (row): row is typeof row & { url: string } =>
+        row.type === "organic" && typeof row.url === "string",
+    )
     .slice(0, 5)
-    .map((row) => row.url as string);
+    .map((row) => row.url);
   const paa = results
     .filter((row) => row.type === "questions")
     .flatMap((row) => row.questions ?? [])
@@ -163,9 +166,12 @@ async function buildBrief(input: {
       languageCode: input.languageCode,
     });
     serpUrls = live
-      .filter((item) => item.type === "organic" && item.url)
+      .filter(
+        (item): item is typeof item & { url: string } =>
+          item.type === "organic" && typeof item.url === "string",
+      )
       .slice(0, 5)
-      .map((item) => item.url as string);
+      .map((item) => item.url);
     peopleAlsoAsk = live
       .filter((item) => item.type === "people_also_ask")
       .map((item) => item.title)

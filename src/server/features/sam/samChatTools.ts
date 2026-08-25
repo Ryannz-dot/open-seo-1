@@ -7,6 +7,7 @@ import { instrumentMcpToolHandler } from "@/server/mcp/instrumentation";
 import { getBacklinksOverviewTool } from "@/server/mcp/tools/get-backlinks-overview";
 import { getBacklinksProfileTool } from "@/server/mcp/tools/get-backlinks-profile";
 import { getCruxVitalsTool } from "@/server/mcp/tools/get-crux-vitals";
+import { diffRankedKeywordsTool } from "@/server/mcp/tools/diff-ranked-keywords";
 import { getAiCrawlerAccessTool } from "@/server/mcp/tools/get-ai-crawler-access";
 import { buildContentBriefTool } from "@/server/mcp/tools/build-content-brief";
 import { getInternalLinkOpportunitiesTool } from "@/server/mcp/tools/get-internal-link-opportunities";
@@ -380,6 +381,7 @@ export function buildSamMcpTools(
     get_keyword_cannibalization: adaptTool(getKeywordCannibalizationTool),
     inspect_urls: adaptTool(inspectUrlsTool),
     get_crux_vitals: adaptTool(getCruxVitalsTool),
+    diff_ranked_keywords: adaptTool(diffRankedKeywordsTool),
     get_ai_crawler_access: adaptTool(getAiCrawlerAccessTool),
     get_internal_link_opportunities: adaptTool(getInternalLinkOpportunitiesTool),
     build_content_brief: adaptTool(buildContentBriefTool),

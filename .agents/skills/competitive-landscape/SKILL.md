@@ -36,6 +36,7 @@ The project-context tools are free and shared with the app and other agents.
 - `get_domain_overview`: size organic footprint for candidate leaders.
 - `get_search_console_performance`: when the user's own domain is in the comparison and Search Console is connected, anchor their position with first-party clicks/impressions/CTR rather than third-party estimates.
 - `get_ranked_keywords`: find exact ranking keywords, URLs, ranks, intents, and SERP result types for leaders.
+- `diff_ranked_keywords`: compare the project domain to a named competitor (`gap`, `shared`, `overlap`) without two manual ranked-keyword fetches.
 - `get_backlinks_overview`: compare backlink/referring-domain strength where relevant.
 - `search_local_businesses`, `get_local_serp_results`, and `get_google_business_questions`: use for local SEO markets where proximity, Maps rankings, business categories, reviews, or Google Q&A affect who is winning.
 
@@ -55,7 +56,7 @@ The project-context tools are free and shared with the app and other agents.
    - Communities/forums
    - Documentation/resources
 6. For the strongest recurring domains, call `get_domain_overview`; default to the top 3-5 domains before expanding.
-7. For direct competitors and relevant publishers, call `get_ranked_keywords`.
+7. For direct competitors and relevant publishers, call `get_ranked_keywords` or `diff_ranked_keywords` when comparing overlap to the project domain.
 8. Use `get_backlinks_overview` when backlink authority appears important or the user asks why a domain is winning. Backlinks may be unavailable if the account has not enabled that data; continue with SERP/domain evidence if it fails.
 9. Synthesize patterns: content types, themes, SERP formats, local-pack signals, authority advantages, and underserved angles.
 

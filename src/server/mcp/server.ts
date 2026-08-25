@@ -14,6 +14,7 @@ import { instrumentMcpToolHandler } from "@/server/mcp/instrumentation";
 import { getBacklinksOverviewTool } from "@/server/mcp/tools/get-backlinks-overview";
 import { getBacklinksProfileTool } from "@/server/mcp/tools/get-backlinks-profile";
 import { getCruxVitalsTool } from "@/server/mcp/tools/get-crux-vitals";
+import { diffRankedKeywordsTool } from "@/server/mcp/tools/diff-ranked-keywords";
 import { getAiCrawlerAccessTool } from "@/server/mcp/tools/get-ai-crawler-access";
 import { buildContentBriefTool } from "@/server/mcp/tools/build-content-brief";
 import { getInternalLinkOpportunitiesTool } from "@/server/mcp/tools/get-internal-link-opportunities";
@@ -193,6 +194,7 @@ export function createOpenSeoMcpServer(authProps: McpProps) {
   register(getKeywordCannibalizationTool);
   register(inspectUrlsTool);
   register(getCruxVitalsTool);
+  register(diffRankedKeywordsTool);
   register(getAiCrawlerAccessTool);
   register(getInternalLinkOpportunitiesTool);
   register(buildContentBriefTool);

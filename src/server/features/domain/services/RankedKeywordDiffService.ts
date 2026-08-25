@@ -165,7 +165,7 @@ export async function diffRankedKeywords(input: {
   mode: RankedKeywordDiffMode;
   limit?: number;
   locationCode?: number;
-  languageCode?: number;
+  languageCode?: string;
   minSearchVolume?: number;
   maxRank?: number;
   excludeBrandTerms?: string[];
